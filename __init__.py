@@ -1,0 +1,204 @@
+from datetime import date, datetime
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .database import Base, engine, get_db
+from .engine import committed_count, evaluate_interest, readiness_percent, reminder_plan, transition
+from .models import AfterActionReview, Chapter, ChapterStatus, Group, Member, RSVP, Signal
+from .schemas import ChapterCreate, ChapterRead, GroupCreate, GroupRead, MemberCreate, MemberRead, RSVPUpdate, ReviewCreate
+
+BASE_DIR = Path(__file__).resolve().parent
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title="Campfire Pilot", version="0.2.0")
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+
+def add_signal(db: Session, group_id: int, kind: str, message: str) -> None:
+    db.add(Signal(group_id=group_id, kind=kind, message=message))
+
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    return templates.TemplateResponse(request=request, name="index.html")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/groups", response_model=GroupRead)
+def create_group(payload: GroupCreate, db: Session = Depends(get_db)):
+    group = Group(**payload.model_dump())
+    db.add(group)
+    db.flush()
+    add_signal(db, group.id, "group_created", f"{group.name} joined Campfire.")
+    db.commit()
+    db.refresh(group)
+    return group
+
+
+@app.get("/groups", response_model=list[GroupRead])
+def list_groups(db: Session = Depends(get_db)):
+    return list(db.scalars(select(Group).order_by(Group.id)).all())
+
+
+@app.get("/groups/{group_id}/members", response_model=list[MemberRead])
+def list_members(group_id: int, db: Session = Depends(get_db)):
+    return list(db.scalars(select(Member).where(Member.group_id == group_id).order_by(Member.id)).all())
+
+
+@app.post("/groups/{group_id}/members", response_model=MemberRead)
+def create_member(group_id: int, payload: MemberCreate, db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Group not found")
+    member = Member(group_id=group_id, **payload.model_dump())
+    db.add(member)
+    db.flush()
+    add_signal(db, group_id, "family_joined", f"{member.dad_name} and {member.daughter_name} joined the group.")
+    db.commit()
+    db.refresh(member)
+    return member
+
+
+@app.post("/groups/{group_id}/chapters", response_model=ChapterRead)
+def create_chapter(group_id: int, payload: ChapterCreate, db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Group not found")
+    chapter = Chapter(group_id=group_id, **payload.model_dump(), status=ChapterStatus.GAUGING_INTEREST)
+    db.add(chapter)
+    db.flush()
+    for member in group.members:
+        db.add(RSVP(chapter_id=chapter.id, member_id=member.id))
+    add_signal(db, group_id, "chapter_created", f"Campfire created “{chapter.title}” and is gauging interest.")
+    db.commit()
+    db.refresh(chapter)
+    return chapter
+
+
+@app.get("/chapters/{chapter_id}")
+def chapter_detail(chapter_id: int, db: Session = Depends(get_db)):
+    chapter = db.get(Chapter, chapter_id)
+    if not chapter:
+        raise HTTPException(404, "Chapter not found")
+    return {
+        "id": chapter.id,
+        "title": chapter.title,
+        "description": chapter.description,
+        "status": chapter.status.value,
+        "event_date": chapter.event_date,
+        "start_time": chapter.start_time,
+        "location": chapter.location,
+        "packing_list": chapter.packing_list,
+        "agenda": chapter.agenda,
+        "committed_count": committed_count(chapter),
+        "rsvps": [
+            {
+                "member_id": r.member_id,
+                "dad_name": r.member.dad_name,
+                "daughter_name": r.member.daughter_name,
+                "status": r.status.value,
+            }
+            for r in chapter.rsvps
+        ],
+    }
+
+
+@app.post("/chapters/{chapter_id}/transition/{target}", response_model=ChapterRead)
+def transition_chapter(chapter_id: int, target: ChapterStatus, db: Session = Depends(get_db)):
+    chapter = db.get(Chapter, chapter_id)
+    if not chapter:
+        raise HTTPException(404, "Chapter not found")
+    try:
+        transition(chapter, target)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    add_signal(db, chapter.group_id, "chapter_updated", f"“{chapter.title}” moved to {target.value.replace('_', ' ')}.")
+    db.commit()
+    db.refresh(chapter)
+    return chapter
+
+
+@app.put("/chapters/{chapter_id}/rsvps/{member_id}")
+def update_rsvp(chapter_id: int, member_id: int, payload: RSVPUpdate, db: Session = Depends(get_db)):
+    rsvp = db.scalar(select(RSVP).where(RSVP.chapter_id == chapter_id, RSVP.member_id == member_id))
+    if not rsvp:
+        raise HTTPException(404, "RSVP not found")
+    rsvp.status = payload.status
+    promoted = evaluate_interest(rsvp.chapter)
+    add_signal(db, rsvp.chapter.group_id, "rsvp_received", f"{rsvp.member.dad_name} marked {payload.status.value.replace('_', ' ')} for “{rsvp.chapter.title}”.")
+    if promoted:
+        add_signal(db, rsvp.chapter.group_id, "chapter_confirmed", f"Three families committed. “{rsvp.chapter.title}” is on.")
+    db.commit()
+    return {"status": rsvp.status, "chapter_promoted": promoted, "chapter_status": rsvp.chapter.status}
+
+
+@app.post("/chapters/{chapter_id}/reviews")
+def add_review(chapter_id: int, payload: ReviewCreate, db: Session = Depends(get_db)):
+    chapter = db.get(Chapter, chapter_id)
+    if not chapter:
+        raise HTTPException(404, "Chapter not found")
+    review = AfterActionReview(chapter_id=chapter_id, **payload.model_dump())
+    db.add(review)
+    add_signal(db, chapter.group_id, "memory_captured", f"A memory was added to “{chapter.title}”.")
+    db.commit()
+    return {"id": review.id, "saved": True}
+
+
+@app.get("/groups/{group_id}/signals")
+def list_signals(group_id: int, db: Session = Depends(get_db)):
+    signals = list(db.scalars(select(Signal).where(Signal.group_id == group_id).order_by(Signal.created_at.desc()).limit(12)).all())
+    return [
+        {"id": s.id, "kind": s.kind, "message": s.message, "created_at": s.created_at.strftime("%b %-d, %I:%M %p")}
+        for s in signals
+    ]
+
+
+@app.get("/groups/{group_id}/dashboard")
+def dashboard(group_id: int, db: Session = Depends(get_db)):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(404, "Group not found")
+
+    upcoming = sorted(
+        [c for c in group.chapters if c.event_date and c.event_date >= date.today() and c.status != ChapterStatus.CANCELLED],
+        key=lambda c: c.event_date,
+    )
+    completed = [c for c in group.chapters if c.status == ChapterStatus.COMPLETED]
+    next_chapter = upcoming[0] if upcoming else None
+    handled_signals = sum(1 for s in group.signals if s.kind in {"rsvp_received", "chapter_created", "chapter_confirmed", "memory_captured"})
+
+    return {
+        "group": group.name,
+        "next_chapter": None if not next_chapter else {
+            "id": next_chapter.id,
+            "title": next_chapter.title,
+            "date": next_chapter.event_date,
+            "days_until": (next_chapter.event_date - date.today()).days,
+            "location": next_chapter.location,
+            "readiness_percent": readiness_percent(next_chapter),
+            "reminders_due": reminder_plan(next_chapter, date.today()),
+        },
+        "journey": {
+            "chapters_completed": len(completed),
+            "memories_captured": sum(len(c.reviews) for c in group.chapters),
+        },
+        "metrics": {
+            "leader_messages_avoided": handled_signals,
+            "hours_returned_estimate": round(handled_signals * 2.5 / 60, 1),
+        },
+        "upcoming": [
+            {"id": c.id, "title": c.title, "date": c.event_date, "location": c.location, "status": c.status.value}
+            for c in upcoming[:5]
+        ],
+    }

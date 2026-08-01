@@ -1,36 +1,37 @@
-# [Slice] Hosted Around the Campfire with magic-link access
+# Campfire Pilot v0.3 — Hosted Ready
 
-## Leader work removed or improved
-Allows the leader and members to use the working pilot from their phones without running software locally, while preventing members from changing other families or group settings.
+A working, mobile-friendly Campfire pilot that can run locally or online.
 
-## User story
-As a volunteer leader, I want a private hosted group hub so families can view the next Chapter and manage their own RSVPs without contacting me.
+## Included
+- Around the Campfire
+- Scarlett and Savannah groups
+- Scarlett's roster
+- 2026–2027 kickoff Chapter
+- August Y Guides newsletter Signals
+- RSVP tracking
+- Automatic confirmation at three committed families
+- Countdown and readiness
+- Packing list and agenda
+- Chapter lifecycle
+- After Action Review
+- Leader Load and Hours Returned estimates
+- SQLite locally
+- PostgreSQL when `DATABASE_URL` is configured
+- Docker and Render deployment files
 
-## Acceptance criteria
-- Deploy a mobile-first web app to a hosted preview environment.
-- Leader can request a magic link and access the leader view.
-- A member can request a magic link and access only groups where that person has an active membership.
-- Around the Campfire shows the next Chapter, countdown, readiness, RSVP summary, packing list, and recent Signals.
-- A member can update only their own family's RSVP.
-- Leader can create and edit a Chapter.
-- Chapter becomes confirmed when at least three families have committed.
-- App works at 320px viewport width.
-- Relevant pages remain readable offline after one successful visit.
-- Queued offline RSVP changes visibly show as pending and synchronize after reconnecting.
-- No real personal data is committed in the repository.
-- Automated tests cover role restrictions and the three-family confirmation rule.
+## Local use
+Install Python 3.12+, then:
 
-## Measurement
-Record:
-- RSVPs updated without leader involvement.
-- Questions avoided.
-- Estimated minutes returned.
-- Leader messages versus Campfire-handled actions.
+`python -m pip install -r requirements.txt`
 
-## Out of scope
-- Real SMS.
-- Inbound email parsing.
-- Stored photos.
-- Payments.
-- Native mobile apps.
-- Yearbooks and generated books.
+`python -m app.seed`
+
+`uvicorn app.main:app --reload`
+
+Open `http://127.0.0.1:8000`.
+
+## Online deployment
+Follow `DEPLOY.md`.
+
+## Next vertical slice
+Add magic-link authentication and server-side member permissions before inviting the group.
