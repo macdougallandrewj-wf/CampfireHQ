@@ -78,3 +78,33 @@
     max-height: calc(100dvh - 250px);
   }
 }
+
+
+.ask-strip {
+  display: flex;
+  justify-content: flex-end;
+  margin: .5rem 0 1rem;
+}
+
+.ask-strip button {
+  min-width: 150px;
+}
+
+input[type="date"],
+input[type="time"] {
+  font-variant-numeric: tabular-nums;
+}
+
+#nextMeta {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.chapter-date-time {
+  display: inline-flex;
+  gap: .4rem;
+  align-items: center;
+  padding: .35rem .6rem;
+  border-radius: 999px;
+  background: rgba(243, 106, 45, .10);
+}

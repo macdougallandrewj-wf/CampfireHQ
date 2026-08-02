@@ -13,12 +13,12 @@ from .invite_auth import AuthContext, clear_session, create_invite, current_user
 from .engine import committed_count, evaluate_interest, readiness_percent, reminder_plan, transition
 from .chat_engine import answer_chat
 from .models import AfterActionReview, Chapter, ChapterStatus, Group, Member, RSVP, Signal
-from .schemas import ChatRequest, ChapterCreate, ChapterRead, GroupCreate, GroupRead, MemberCreate, MemberRead, RSVPUpdate, ReviewCreate
+from .schemas import ChatRequest, ChapterCreate, ChapterRead, ChapterUpdate, GroupCreate, GroupRead, MemberCreate, MemberRead, RSVPUpdate, ReviewCreate
 
 BASE_DIR = Path(__file__).resolve().parent
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Campfire Pilot", version="0.6.0")
+app = FastAPI(title="Campfire Pilot", version="0.6.1")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -181,6 +181,35 @@ def chapter_detail(chapter_id: int, db: Session = Depends(get_db), auth: AuthCon
             for r in chapter.rsvps
         ],
     }
+
+
+
+@app.put("/chapters/{chapter_id}", response_model=ChapterRead)
+def update_chapter(
+    chapter_id: int,
+    payload: ChapterUpdate,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(current_user),
+):
+    chapter = db.get(Chapter, chapter_id)
+    if not chapter:
+        raise HTTPException(404, "Chapter not found")
+    require_group(auth, chapter.group_id)
+    require_leader(auth)
+
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(chapter, field, value)
+
+    add_signal(
+        db,
+        chapter.group_id,
+        "chapter_updated",
+        f"Campfire updated “{chapter.title}”.",
+    )
+    db.commit()
+    db.refresh(chapter)
+    return chapter
 
 
 @app.post("/chapters/{chapter_id}/transition/{target}", response_model=ChapterRead)

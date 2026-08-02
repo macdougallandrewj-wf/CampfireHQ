@@ -64,3 +64,13 @@ class ReviewCreate(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str
+
+
+class ChapterUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    event_date: Optional[date] = None
+    start_time: Optional[str] = None
+    location: Optional[str] = None
+    packing_list: Optional[str] = None
+    agenda: Optional[str] = None
