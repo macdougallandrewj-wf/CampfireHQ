@@ -1,30 +1,26 @@
-# Campfire Pilot v0.4.1 — Secure Group Access
+# Campfire Pilot v0.5 — Invitation Access
 
-Campfire is a mobile-first coordinator for volunteer-led communities.
+A hosted, mobile-first Campfire pilot secured without passwords or email authentication.
 
-## New in v0.4.1
-- Supabase email magic-link sign-in.
-- Server-side Supabase session validation.
-- Users see only groups tied to their roster email.
-- Leaders can create and advance Chapters.
-- Members can update only their own family's RSVP.
-- Members can contribute After Action Reviews.
-- Unauthenticated visitors see only the sign-in screen.
+## Access model
+- Leader creates or receives a private one-time invitation.
+- Invitation remembers the browser for 60 days.
+- Members can see only their own group.
+- Members can update only their own family RSVP.
+- Leaders can manage Chapters and issue invitations.
+- No SMTP, magic links, or Supabase Auth required.
 
-## Existing pilot capabilities
-- Around the Campfire.
-- Scarlett and Savannah groups.
-- 2026–2027 kickoff Chapter.
-- August newsletter Signals.
-- RSVP tracking and automatic confirmation at three families.
-- Countdown, readiness, agenda, packing list, Signals, and memories.
-- SQLite locally and PostgreSQL online.
+## Deploy
+Upload over the current repository, commit, and push.
+Then follow `INVITE_ACCESS_SETUP.md`.
 
-## Deployment
-Upload this version over the current repository contents, commit, and push.
-Render should redeploy automatically.
-
-Then follow `AUTH_SETUP.md`.
-
-## v0.4.1
-Fixes the Supabase magic-link redirect loop by explicitly persisting the returned session.
+## Current capabilities
+- Around the Campfire
+- Scarlett and Savannah groups
+- 2026–2027 kickoff Chapter
+- Newsletter Signals
+- RSVP tracking
+- Automatic confirmation at three committed families
+- Countdown, readiness, packing list, and agenda
+- After Action Review and memories
+- Leader Load and Hours Returned estimates

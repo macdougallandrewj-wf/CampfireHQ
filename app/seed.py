@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 from .database import Base, SessionLocal, engine
 from .models import Chapter, ChapterStatus, Group, Member, RSVP, RSVPStatus, Signal
+from .invite_auth import create_invite
 
 Base.metadata.create_all(bind=engine)
 

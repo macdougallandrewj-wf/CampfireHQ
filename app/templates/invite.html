@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Join Campfire</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <main class="auth-screen">
+    <section class="card auth-card">
+      <img src="/static/campfire-logo.png" alt="Campfire flame logo" class="auth-logo">
+      <div class="eyebrow">Campfire HQ</div>
+      <h1>Join your group</h1>
+      <p class="muted">This private invitation will remember this device for 60 days.</p>
+      <button id="joinBtn" type="button">Enter Campfire</button>
+      <p id="message" class="muted" role="status"></p>
+    </section>
+  </main>
+  <script>
+    const token = {{ token | tojson }};
+    const button = document.getElementById('joinBtn');
+    const message = document.getElementById('message');
+
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      message.textContent = 'Lighting the lantern…';
+      const response = await fetch(`/auth/redeem/${encodeURIComponent(token)}`, { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) {
+        message.textContent = data.detail || 'This invitation could not be used.';
+        button.disabled = false;
+        return;
+      }
+      window.location.href = '/';
+    });
+  </script>
+</body>
+</html>

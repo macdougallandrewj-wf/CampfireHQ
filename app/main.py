@@ -1,16 +1,15 @@
 from datetime import date, datetime
 from pathlib import Path
-import os
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .auth import AuthContext, get_current_user, require_group_leader, require_group_view
 from .database import Base, engine, get_db
+from .invite_auth import AuthContext, clear_session, create_invite, current_user, redeem_invite, require_group, require_leader
 from .engine import committed_count, evaluate_interest, readiness_percent, reminder_plan, transition
 from .models import AfterActionReview, Chapter, ChapterStatus, Group, Member, RSVP, Signal
 from .schemas import ChapterCreate, ChapterRead, GroupCreate, GroupRead, MemberCreate, MemberRead, RSVPUpdate, ReviewCreate
@@ -18,11 +17,9 @@ from .schemas import ChapterCreate, ChapterRead, GroupCreate, GroupRead, MemberC
 BASE_DIR = Path(__file__).resolve().parent
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Campfire Pilot", version="0.4.1")
+app = FastAPI(title="Campfire Pilot", version="0.5.0")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
-SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 
 
 def add_signal(db: Session, group_id: int, kind: str, message: str) -> None:
@@ -39,25 +36,40 @@ def health():
     return {"status": "ok"}
 
 
-@app.get("/config", include_in_schema=False)
-def public_config():
-    return {
-        "supabase_url": SUPABASE_URL,
-        "supabase_publishable_key": SUPABASE_PUBLISHABLE_KEY,
-    }
+@app.get("/invite/{token}", response_class=HTMLResponse)
+def invite_page(token: str, request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="invite.html",
+        context={"token": token},
+    )
 
 
-@app.get("/auth/me", include_in_schema=False)
-def auth_me(auth: AuthContext = Depends(get_current_user)):
+@app.post("/auth/redeem/{token}")
+def redeem(token: str, response: Response, db: Session = Depends(get_db)):
+    auth = redeem_invite(db, token, response)
+    db.commit()
+    return {"ok": True, "group_id": auth.group_id, "is_leader": auth.is_leader}
+
+
+@app.get("/auth/me")
+def me(auth: AuthContext = Depends(current_user)):
     return {
+        "member_id": auth.member_id,
+        "group_id": auth.group_id,
         "email": auth.email,
-        "group_ids": sorted(auth.group_ids),
-        "leader_group_ids": sorted(auth.leader_group_ids),
+        "is_leader": auth.is_leader,
     }
+
+
+@app.post("/auth/logout")
+def logout(response: Response):
+    clear_session(response)
+    return {"ok": True}
 
 
 @app.post("/groups", response_model=GroupRead)
-def create_group(payload: GroupCreate, db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
+def create_group(payload: GroupCreate, db: Session = Depends(get_db)):
     group = Group(**payload.model_dump())
     db.add(group)
     db.flush()
@@ -68,27 +80,40 @@ def create_group(payload: GroupCreate, db: Session = Depends(get_db), auth: Auth
 
 
 @app.get("/groups", response_model=list[GroupRead])
-def list_groups(db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
-    return list(
-        db.scalars(
-            select(Group).where(Group.id.in_(auth.group_ids)).order_by(Group.id)
-        ).all()
-    )
+def list_groups(db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
+    group = db.get(Group, auth.group_id)
+    return [group] if group else []
+
+
+@app.post("/groups/{group_id}/members/{member_id}/invite")
+def issue_invite(
+    group_id: int,
+    member_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(current_user),
+):
+    require_group(auth, group_id)
+    require_leader(auth)
+    member = db.get(Member, member_id)
+    if not member or member.group_id != group_id:
+        raise HTTPException(404, "Member not found")
+    raw = create_invite(db, member)
+    db.commit()
+    base = str(request.base_url).rstrip("/")
+    return {"invite_url": f"{base}/invite/{raw}"}
 
 
 @app.get("/groups/{group_id}/members", response_model=list[MemberRead])
-def list_members(
-    group_id: int,
-    db: Session = Depends(get_db),
-    auth: AuthContext = Depends(get_current_user),
-):
-    require_group_view(auth, group_id)
+def list_members(group_id: int, db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
+    require_group(auth, group_id)
     return list(db.scalars(select(Member).where(Member.group_id == group_id).order_by(Member.id)).all())
 
 
 @app.post("/groups/{group_id}/members", response_model=MemberRead)
-def create_member(group_id: int, payload: MemberCreate, db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
-    require_group_leader(auth, group_id)
+def create_member(group_id: int, payload: MemberCreate, db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
+    require_group(auth, group_id)
+    require_leader(auth)
     group = db.get(Group, group_id)
     if not group:
         raise HTTPException(404, "Group not found")
@@ -102,8 +127,9 @@ def create_member(group_id: int, payload: MemberCreate, db: Session = Depends(ge
 
 
 @app.post("/groups/{group_id}/chapters", response_model=ChapterRead)
-def create_chapter(group_id: int, payload: ChapterCreate, db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
-    require_group_leader(auth, group_id)
+def create_chapter(group_id: int, payload: ChapterCreate, db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
+    require_group(auth, group_id)
+    require_leader(auth)
     group = db.get(Group, group_id)
     if not group:
         raise HTTPException(404, "Group not found")
@@ -119,11 +145,11 @@ def create_chapter(group_id: int, payload: ChapterCreate, db: Session = Depends(
 
 
 @app.get("/chapters/{chapter_id}")
-def chapter_detail(chapter_id: int, db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
+def chapter_detail(chapter_id: int, db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
     chapter = db.get(Chapter, chapter_id)
     if not chapter:
         raise HTTPException(404, "Chapter not found")
-    require_group_view(auth, chapter.group_id)
+    require_group(auth, chapter.group_id)
     return {
         "id": chapter.id,
         "title": chapter.title,
@@ -148,11 +174,12 @@ def chapter_detail(chapter_id: int, db: Session = Depends(get_db), auth: AuthCon
 
 
 @app.post("/chapters/{chapter_id}/transition/{target}", response_model=ChapterRead)
-def transition_chapter(chapter_id: int, target: ChapterStatus, db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
+def transition_chapter(chapter_id: int, target: ChapterStatus, db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
     chapter = db.get(Chapter, chapter_id)
     if not chapter:
         raise HTTPException(404, "Chapter not found")
-    require_group_leader(auth, chapter.group_id)
+    require_group(auth, chapter.group_id)
+    require_leader(auth)
     try:
         transition(chapter, target)
     except ValueError as exc:
@@ -164,11 +191,12 @@ def transition_chapter(chapter_id: int, target: ChapterStatus, db: Session = Dep
 
 
 @app.put("/chapters/{chapter_id}/rsvps/{member_id}")
-def update_rsvp(chapter_id: int, member_id: int, payload: RSVPUpdate, db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
+def update_rsvp(chapter_id: int, member_id: int, payload: RSVPUpdate, db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
     rsvp = db.scalar(select(RSVP).where(RSVP.chapter_id == chapter_id, RSVP.member_id == member_id))
     if not rsvp:
         raise HTTPException(404, "RSVP not found")
-    if not auth.can_update_member(rsvp.chapter.group_id, member_id):
+    require_group(auth, rsvp.chapter.group_id)
+    if not auth.is_leader and auth.member_id != member_id:
         raise HTTPException(403, "You can update only your own family's RSVP")
     rsvp.status = payload.status
     promoted = evaluate_interest(rsvp.chapter)
@@ -180,11 +208,11 @@ def update_rsvp(chapter_id: int, member_id: int, payload: RSVPUpdate, db: Sessio
 
 
 @app.post("/chapters/{chapter_id}/reviews")
-def add_review(chapter_id: int, payload: ReviewCreate, db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
+def add_review(chapter_id: int, payload: ReviewCreate, db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
     chapter = db.get(Chapter, chapter_id)
     if not chapter:
         raise HTTPException(404, "Chapter not found")
-    require_group_view(auth, chapter.group_id)
+    require_group(auth, chapter.group_id)
     review = AfterActionReview(chapter_id=chapter_id, **payload.model_dump())
     db.add(review)
     add_signal(db, chapter.group_id, "memory_captured", f"A memory was added to “{chapter.title}”.")
@@ -193,8 +221,8 @@ def add_review(chapter_id: int, payload: ReviewCreate, db: Session = Depends(get
 
 
 @app.get("/groups/{group_id}/signals")
-def list_signals(group_id: int, db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
-    require_group_view(auth, group_id)
+def list_signals(group_id: int, db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
+    require_group(auth, group_id)
     signals = list(db.scalars(select(Signal).where(Signal.group_id == group_id).order_by(Signal.created_at.desc()).limit(12)).all())
     return [
         {"id": s.id, "kind": s.kind, "message": s.message, "created_at": s.created_at.strftime("%b %-d, %I:%M %p")}
@@ -203,8 +231,8 @@ def list_signals(group_id: int, db: Session = Depends(get_db), auth: AuthContext
 
 
 @app.get("/groups/{group_id}/dashboard")
-def dashboard(group_id: int, db: Session = Depends(get_db), auth: AuthContext = Depends(get_current_user)):
-    require_group_view(auth, group_id)
+def dashboard(group_id: int, db: Session = Depends(get_db), auth: AuthContext = Depends(current_user)):
+    require_group(auth, group_id)
     group = db.get(Group, group_id)
     if not group:
         raise HTTPException(404, "Group not found")
