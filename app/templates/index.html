@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Campfire HQ</title>
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <div class="brand-mark"><img src="/static/campfire-logo.png" alt="Campfire flame logo"></div>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">🏮</div>
+      <div>
+        <div class="eyebrow">Campfire HQ</div>
+        <h1>Around the Campfire</h1>
+      </div>
+      <select id="groupSelect" aria-label="Choose group"></select>
+    </header>
+
+    <section id="notice" class="notice hidden" role="status"></section>
+
+    <section id="hero" class="hero card">
+      <div>
+        <div class="eyebrow">Next chapter</div>
+        <h2 id="nextTitle">Loading…</h2>
+        <p id="nextMeta" class="muted"></p>
+      </div>
+      <div class="countdown">
+        <strong id="daysUntil">—</strong>
+        <span>days</span>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Ready</span><strong id="readinessText">0%</strong></div>
+        <div class="progress"><div id="readinessBar"></div></div>
+      </div>
+      <div id="nextActions" class="action-row"></div>
+    </section>
+
+    <section class="metrics">
+      <article class="metric card"><span>Families coming</span><strong id="comingCount">0</strong></article>
+      <article class="metric card"><span>Chapters completed</span><strong id="completedCount">0</strong></article>
+      <article class="metric card"><span>Memories captured</span><strong id="memoryCount">0</strong></article>
+      <article class="metric card"><span>Leader messages avoided</span><strong id="avoidedCount">0</strong></article>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <div class="section-head">
+          <div><div class="eyebrow">Journey</div><h3>Upcoming chapters</h3></div>
+          <button id="newChapterBtn" class="secondary">Add chapter</button>
+        </div>
+        <div id="upcomingList" class="stack"></div>
+      </article>
+
+      <article class="card">
+        <div class="section-head">
+          <div><div class="eyebrow">Community</div><h3>Who's around</h3></div>
+        </div>
+        <div id="memberList" class="stack"></div>
+      </article>
+
+      <article class="card full">
+        <div class="section-head">
+          <div><div class="eyebrow">Signals</div><h3>What Campfire handled</h3></div>
+        </div>
+        <div id="signalList" class="timeline"></div>
+      </article>
+    </section>
+  </main>
+
+  <dialog id="chapterDialog">
+    <form id="chapterForm" method="dialog">
+      <div class="section-head"><h3>New chapter</h3><button type="button" class="icon" data-close>×</button></div>
+      <label>Title<input name="title" required placeholder="Falls Lake winter fire" /></label>
+      <label>Date<input name="event_date" type="date" required /></label>
+      <label>Time<input name="start_time" placeholder="10:00 AM" /></label>
+      <label>Location<input name="location" placeholder="Falls Lake State Recreation Area" /></label>
+      <label>Description<textarea name="description" rows="3" placeholder="Simple day meetup, shelter, fire and outdoor play"></textarea></label>
+      <div class="action-row"><button type="button" class="secondary" data-close>Cancel</button><button type="submit">Create chapter</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="rsvpDialog">
+    <form id="rsvpForm" method="dialog">
+      <div class="section-head"><h3>Update RSVPs</h3><button type="button" class="icon" data-close>×</button></div>
+      <div id="rsvpList" class="stack"></div>
+      <div class="action-row"><button type="button" class="secondary" data-close>Done</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="reviewDialog">
+    <form id="reviewForm" method="dialog">
+      <div class="section-head"><h3>After Action Review</h3><button type="button" class="icon" data-close>×</button></div>
+      <input type="hidden" name="chapter_id" />
+      <label>Submitted by<input name="submitted_by" value="Andrew" required /></label>
+      <label>Highlight<textarea name="highlight" rows="2" placeholder="What was the best part?"></textarea></label>
+      <label>Change next time<textarea name="change_next_time" rows="2"></textarea></label>
+      <label>Funny moment<textarea name="funny_moment" rows="2"></textarea></label>
+      <label>Kids' favorite<textarea name="kids_favorite" rows="2"></textarea></label>
+      <div class="action-row"><button type="button" class="secondary" data-close>Cancel</button><button type="submit">Save memory</button></div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
