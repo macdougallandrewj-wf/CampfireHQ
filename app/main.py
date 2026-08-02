@@ -17,7 +17,7 @@ from .schemas import ChapterCreate, ChapterRead, GroupCreate, GroupRead, MemberC
 BASE_DIR = Path(__file__).resolve().parent
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Campfire Pilot", version="0.5.0")
+app = FastAPI(title="Campfire Pilot", version="0.5.1")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 

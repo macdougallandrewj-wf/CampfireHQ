@@ -11,7 +11,34 @@ def seed():
     db = SessionLocal()
     try:
         if db.query(Group).count():
-            print("Database already seeded")
+            from datetime import datetime
+            from .models import Invite
+
+            leader = (
+                db.query(Member)
+                .filter(Member.role == "Leader")
+                .order_by(Member.id)
+                .first()
+            )
+            if not leader:
+                raise RuntimeError("Database exists, but no leader roster member was found.")
+
+            unused_invites = (
+                db.query(Invite)
+                .filter(
+                    Invite.member_id == leader.id,
+                    Invite.used_at.is_(None),
+                    Invite.revoked_at.is_(None),
+                )
+                .all()
+            )
+            for invite in unused_invites:
+                invite.revoked_at = datetime.utcnow()
+
+            leader_invite = create_invite(db, leader, expires_days=30)
+            db.commit()
+            print("Database already seeded", flush=True)
+            print(f"LEADER_INVITE_TOKEN={leader_invite}", flush=True)
             return
 
         group = Group(name="Scarlett Year 3", year_label="Year 3", location="Wake Forest, NC")

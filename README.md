@@ -1,4 +1,4 @@
-# Campfire Pilot v0.5 — Invitation Access
+# Campfire Pilot v0.5.1 — Invitation Access
 
 A hosted, mobile-first Campfire pilot secured without passwords or email authentication.
 
@@ -24,3 +24,6 @@ Then follow `INVITE_ACCESS_SETUP.md`.
 - Countdown, readiness, packing list, and agenda
 - After Action Review and memories
 - Leader Load and Hours Returned estimates
+
+## v0.5.1
+Creates a fresh leader invitation when deploying against an existing database.

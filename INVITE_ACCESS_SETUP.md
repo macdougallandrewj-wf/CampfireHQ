@@ -1,4 +1,4 @@
-# Campfire v0.5 Invite Access
+# Campfire v0.5.1 Invite Access
 
 This version removes Supabase authentication. It uses:
 
@@ -50,3 +50,8 @@ A leader-facing **Copy invite** button is the next UI improvement.
 - Members can update only their own RSVP.
 - Leaders can manage Chapters and issue invitations.
 - Signing out clears the browser session.
+
+
+## Existing database fix
+
+Version 0.5.1 generates a fresh leader invitation even when the hosted database was already seeded. After deployment, look for `LEADER_INVITE_TOKEN=...` in the Render logs.
