@@ -1,37 +1,27 @@
-# Campfire Pilot v0.3 — Hosted Ready
+# Campfire Pilot v0.4 — Secure Group Access
 
-A working, mobile-friendly Campfire pilot that can run locally or online.
+Campfire is a mobile-first coordinator for volunteer-led communities.
 
-## Included
-- Around the Campfire
-- Scarlett and Savannah groups
-- Scarlett's roster
-- 2026–2027 kickoff Chapter
-- August Y Guides newsletter Signals
-- RSVP tracking
-- Automatic confirmation at three committed families
-- Countdown and readiness
-- Packing list and agenda
-- Chapter lifecycle
-- After Action Review
-- Leader Load and Hours Returned estimates
-- SQLite locally
-- PostgreSQL when `DATABASE_URL` is configured
-- Docker and Render deployment files
+## New in v0.4
+- Supabase email magic-link sign-in.
+- Server-side Supabase session validation.
+- Users see only groups tied to their roster email.
+- Leaders can create and advance Chapters.
+- Members can update only their own family's RSVP.
+- Members can contribute After Action Reviews.
+- Unauthenticated visitors see only the sign-in screen.
 
-## Local use
-Install Python 3.12+, then:
+## Existing pilot capabilities
+- Around the Campfire.
+- Scarlett and Savannah groups.
+- 2026–2027 kickoff Chapter.
+- August newsletter Signals.
+- RSVP tracking and automatic confirmation at three families.
+- Countdown, readiness, agenda, packing list, Signals, and memories.
+- SQLite locally and PostgreSQL online.
 
-`python -m pip install -r requirements.txt`
+## Deployment
+Upload this version over the current repository contents, commit, and push.
+Render should redeploy automatically.
 
-`python -m app.seed`
-
-`uvicorn app.main:app --reload`
-
-Open `http://127.0.0.1:8000`.
-
-## Online deployment
-Follow `DEPLOY.md`.
-
-## Next vertical slice
-Add magic-link authentication and server-side member permissions before inviting the group.
+Then follow `AUTH_SETUP.md`.
