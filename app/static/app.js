@@ -66,30 +66,60 @@ async function initializeAuth() {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+        flowType: 'implicit',
       },
     },
   );
 
-  state.supabase.auth.onAuthStateChange(async (_event, session) => {
-    state.session = session;
-    if (session) {
-      await enterCampfire();
-    } else {
-      showLogin();
+  /*
+   * Magic-link redirects return credentials in the URL fragment when using
+   * the browser-friendly implicit flow. Supabase normally detects these
+   * automatically, but explicitly consuming them avoids a race where the
+   * sign-in screen renders before the redirect session has been persisted.
+   */
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const accessToken = hash.get('access_token');
+  const refreshToken = hash.get('refresh_token');
+  const authError = hash.get('error_description') || hash.get('error');
+
+  if (authError) {
+    history.replaceState({}, document.title, window.location.pathname);
+    showLogin(decodeURIComponent(authError.replace(/\+/g, ' ')));
+    return;
+  }
+
+  if (accessToken && refreshToken) {
+    const { data, error } = await state.supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    history.replaceState({}, document.title, window.location.pathname);
+    if (error) {
+      showLogin(error.message);
+      return;
     }
-  });
+    state.session = data.session;
+  }
 
   const { data, error } = await state.supabase.auth.getSession();
   if (error) {
     showLogin(error.message);
     return;
   }
-  state.session = data.session;
+
+  state.session = data.session || state.session;
   if (state.session) {
     await enterCampfire();
   } else {
     showLogin();
   }
+
+  state.supabase.auth.onAuthStateChange((event, session) => {
+    state.session = session;
+    if (event === 'SIGNED_OUT') {
+      showLogin('Signed out.');
+    }
+  });
 }
 
 async function enterCampfire() {
@@ -289,7 +319,7 @@ $('#loginForm').onsubmit = async (event) => {
   const { error } = await state.supabase.auth.signInWithOtp({
     email,
     options: {
-      emailRedirectTo: window.location.origin,
+      emailRedirectTo: `${window.location.origin}/`,
       shouldCreateUser: true,
     },
   });

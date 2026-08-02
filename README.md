@@ -1,8 +1,8 @@
-# Campfire Pilot v0.4 — Secure Group Access
+# Campfire Pilot v0.4.1 — Secure Group Access
 
 Campfire is a mobile-first coordinator for volunteer-led communities.
 
-## New in v0.4
+## New in v0.4.1
 - Supabase email magic-link sign-in.
 - Server-side Supabase session validation.
 - Users see only groups tied to their roster email.
@@ -25,3 +25,6 @@ Upload this version over the current repository contents, commit, and push.
 Render should redeploy automatically.
 
 Then follow `AUTH_SETUP.md`.
+
+## v0.4.1
+Fixes the Supabase magic-link redirect loop by explicitly persisting the returned session.
