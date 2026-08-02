@@ -18,7 +18,7 @@ from .schemas import ChatRequest, ChapterCreate, ChapterRead, ChapterUpdate, Gro
 BASE_DIR = Path(__file__).resolve().parent
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Campfire Pilot", version="0.6.1")
+app = FastAPI(title="Campfire Pilot", version="0.6.2")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
