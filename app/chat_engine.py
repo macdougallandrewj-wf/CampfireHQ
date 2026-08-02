@@ -103,22 +103,16 @@ def answer_chat(
         reply = "Ask me what's next, who's coming, what to bring, or update your RSVP."
         action = None
 
-    elif re.search(r"\b(i('| a)?m in|count me in|we('| a)?re in|we can make it|coming|yes)\b", normalized):
-        if not chapter:
-            return {"reply": "There isn't an upcoming Chapter to RSVP for yet.", "action": None}
-        return _set_own_rsvp(db, auth, chapter, RSVPStatus.COMMITTED)
-
-    elif re.search(r"\b(can('|no)?t make it|cannot make it|not coming|we('| a)?re out|decline|no)\b", normalized):
-        if not chapter:
-            return {"reply": "There isn't an upcoming Chapter to RSVP for yet.", "action": None}
-        return _set_own_rsvp(db, auth, chapter, RSVPStatus.NOT_ATTENDING)
-
-    elif re.search(r"\b(maybe|not sure|possibly|tentative)\b", normalized):
-        if not chapter:
-            return {"reply": "There isn't an upcoming Chapter to RSVP for yet.", "action": None}
-        return _set_own_rsvp(db, auth, chapter, RSVPStatus.MAYBE)
-
-    elif any(phrase in normalized for phrase in ["who's coming", "who is coming", "whos coming", "who's in", "who is in"]):
+    # Questions are checked before RSVP statements so “Who’s coming?”
+    # cannot accidentally change an RSVP.
+    elif any(phrase in normalized for phrase in [
+        "who's coming",
+        "who is coming",
+        "whos coming",
+        "who's in",
+        "who is in",
+        "who has responded",
+    ]):
         if not chapter:
             reply = "There isn't an upcoming Chapter yet."
         else:
@@ -136,16 +130,33 @@ def answer_chat(
             reply = " ".join(parts)
         action = "attendance_summary"
 
-    elif any(phrase in normalized for phrase in ["what to bring", "bring anything", "packing list", "what should i bring"]):
+    elif any(phrase in normalized for phrase in [
+        "what to bring",
+        "bring anything",
+        "packing list",
+        "what should i bring",
+    ]):
         if not chapter:
             reply = "There isn't an upcoming Chapter with a packing list yet."
         elif chapter.packing_list:
             reply = f"For {chapter.title}, bring: {chapter.packing_list}."
         else:
-            reply = f"Nothing special is listed for {chapter.title}. Just show up ready for a good time. Shoes remain strongly encouraged."
+            reply = (
+                f"Nothing special is listed for {chapter.title}. "
+                "Just show up ready for a good time. Shoes remain strongly encouraged."
+            )
         action = "packing_list"
 
-    elif any(phrase in normalized for phrase in ["when is", "what time", "where is", "when and where", "what's next", "what is next", "next chapter", "upcoming"]):
+    elif any(phrase in normalized for phrase in [
+        "when is",
+        "what time",
+        "where is",
+        "when and where",
+        "what's next",
+        "what is next",
+        "next chapter",
+        "upcoming",
+    ]):
         if not chapter:
             reply = "Nothing is scheduled yet. The calendar is enjoying a rare quiet moment."
         else:
@@ -155,7 +166,13 @@ def answer_chat(
             reply = f"Next up is {chapter.title} on {day} at {time}, at {location}."
         action = "next_chapter"
 
-    elif any(phrase in normalized for phrase in ["agenda", "what are we doing", "plan for", "what's the plan", "whats the plan"]):
+    elif any(phrase in normalized for phrase in [
+        "agenda",
+        "what are we doing",
+        "plan for",
+        "what's the plan",
+        "whats the plan",
+    ]):
         if not chapter:
             reply = "There isn't an upcoming Chapter yet."
         elif chapter.agenda:
@@ -164,7 +181,11 @@ def answer_chat(
             reply = f"No agenda is posted yet for {chapter.title}."
         action = "agenda"
 
-    elif any(phrase in normalized for phrase in ["how many days", "countdown", "days until"]):
+    elif any(phrase in normalized for phrase in [
+        "how many days",
+        "countdown",
+        "days until",
+    ]):
         if not chapter:
             reply = "There isn't an upcoming Chapter to count down to."
         else:
@@ -172,12 +193,45 @@ def answer_chat(
             reply = f"{chapter.title} is {days} day{'s' if days != 1 else ''} away."
         action = "countdown"
 
-    elif any(phrase in normalized for phrase in ["help", "what can you do", "commands"]):
+    elif any(phrase in normalized for phrase in [
+        "help",
+        "what can you do",
+        "commands",
+    ]):
         reply = (
             "Try: “What’s next?”, “Who’s coming?”, “What should I bring?”, "
             "“What’s the plan?”, “I’m in”, “Maybe”, or “We can’t make it.”"
         )
         action = "help"
+
+    # RSVP updates require an explicit first-person instruction.
+    elif re.search(
+        r"\b(i'?m in|i am in|count me in|we'?re in|we are in|"
+        r"we can make it|i can make it|mark us coming|mark me coming)\b",
+        normalized,
+    ):
+        if not chapter:
+            return {"reply": "There isn't an upcoming Chapter to RSVP for yet.", "action": None}
+        return _set_own_rsvp(db, auth, chapter, RSVPStatus.COMMITTED)
+
+    elif re.search(
+        r"\b(i can'?t make it|i cannot make it|we can'?t make it|"
+        r"we cannot make it|we'?re out|we are out|mark us not attending|"
+        r"mark me not attending)\b",
+        normalized,
+    ):
+        if not chapter:
+            return {"reply": "There isn't an upcoming Chapter to RSVP for yet.", "action": None}
+        return _set_own_rsvp(db, auth, chapter, RSVPStatus.NOT_ATTENDING)
+
+    elif re.search(
+        r"\b(i'?m a maybe|i am a maybe|we'?re a maybe|we are a maybe|"
+        r"mark us maybe|mark me maybe|we are tentative|i am tentative)\b",
+        normalized,
+    ):
+        if not chapter:
+            return {"reply": "There isn't an upcoming Chapter to RSVP for yet.", "action": None}
+        return _set_own_rsvp(db, auth, chapter, RSVPStatus.MAYBE)
 
     else:
         reply = (
@@ -195,3 +249,4 @@ def answer_chat(
     )
     db.commit()
     return {"reply": reply, "action": action}
+

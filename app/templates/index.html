@@ -8,9 +8,9 @@
   <link rel="stylesheet" href="/static/app.css" />
 </head>
 <body>
-  <div class="brand-mark"><img src="/static/campfire-logo.png" alt="Campfire flame logo"></div>
-  <main class="shell">
+<main class="shell">
     <header class="topbar">
+      <img class="header-logo" src="/static/campfire-logo.png" alt="">
       <div class="brand-mark" aria-hidden="true">🏮</div>
       <div>
         <div class="eyebrow">Campfire HQ</div>
@@ -72,27 +72,33 @@
   </main>
 
 
+  
   <dialog id="chatDialog" class="chat-dialog">
-    <div class="dialog-header">
+    <div class="chat-header">
       <div>
         <div class="eyebrow">Ask Campfire</div>
         <h2>What do you need?</h2>
       </div>
-      <button type="button" class="secondary" data-close>Close</button>
+      <button type="button" class="icon-close" data-close aria-label="Close Ask Campfire">×</button>
     </div>
+
     <div id="chatMessages" class="chat-messages" aria-live="polite">
-      <div class="chat-bubble campfire">Ask me what’s next, who’s coming, what to bring, or update your RSVP.</div>
+      <div class="chat-bubble campfire">
+        Ask me what’s next, who’s coming, what to bring, or update your RSVP.
+      </div>
     </div>
-    <form id="chatForm" class="chat-form">
-      <input id="chatInput" type="text" autocomplete="off" placeholder="Who’s coming?" required>
-      <button type="submit">Send</button>
-    </form>
-    <div class="quick-prompts">
+
+    <div class="quick-prompts" aria-label="Quick questions">
       <button type="button" data-prompt="What’s next?">What’s next?</button>
       <button type="button" data-prompt="Who’s coming?">Who’s coming?</button>
       <button type="button" data-prompt="What should I bring?">What to bring?</button>
       <button type="button" data-prompt="I’m in">I’m in</button>
     </div>
+
+    <form id="chatForm" class="chat-form">
+      <input id="chatInput" type="text" autocomplete="off" placeholder="Ask Campfire…" required>
+      <button type="submit">Send</button>
+    </form>
   </dialog>
 
   <dialog id="chapterDialog">
