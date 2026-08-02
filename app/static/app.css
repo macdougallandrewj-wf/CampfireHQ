@@ -242,3 +242,60 @@ input[type="time"] {
     height: calc(100% - 184px);
   }
 }
+
+
+/* v0.6.4 compact invitation screen */
+.invite-card {
+  width: min(100%, 380px);
+  padding: 1.25rem;
+}
+
+.invite-logo {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto .6rem;
+  border-radius: 10px;
+}
+
+.invite-card h1 {
+  margin: .2rem 0 .55rem;
+  font-size: clamp(1.55rem, 5vw, 2rem);
+}
+
+.invite-card p {
+  margin: 0 0 1rem;
+}
+
+.invite-card button {
+  width: 100%;
+}
+
+@media (max-width: 480px) {
+  .auth-screen {
+    min-height: 100dvh;
+    padding: .75rem;
+    align-items: center;
+  }
+
+  .invite-card {
+    width: 100%;
+    padding: 1rem;
+    border-radius: 16px;
+  }
+
+  .invite-logo {
+    width: 36px;
+    height: 36px;
+    margin-bottom: .45rem;
+  }
+
+  .invite-card .eyebrow {
+    font-size: .72rem;
+  }
+
+  .invite-card h1 {
+    font-size: 1.45rem;
+  }
+}
