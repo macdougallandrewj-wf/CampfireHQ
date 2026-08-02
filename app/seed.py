@@ -69,6 +69,9 @@ def seed():
             members.append(member)
         db.flush()
 
+        leader_invite = create_invite(db, members[0], expires_days=30)
+        print(f"LEADER_INVITE_TOKEN={leader_invite}", flush=True)
+
         kickoff = Chapter(
             group_id=group.id,
             title="2026–2027 Y Guides Kickoff",

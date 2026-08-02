@@ -1,4 +1,4 @@
-# Campfire v0.5.1 Invite Access
+# Campfire v0.5.2 Invite Access
 
 This version removes Supabase authentication. It uses:
 
@@ -55,3 +55,11 @@ A leader-facing **Copy invite** button is the next UI improvement.
 ## Existing database fix
 
 Version 0.5.1 generates a fresh leader invitation even when the hosted database was already seeded. After deployment, look for `LEADER_INVITE_TOKEN=...` in the Render logs.
+
+
+## Fresh database fix
+
+Version 0.5.2 prints a leader invitation for both a newly seeded database and
+an existing database. The deployment log will contain:
+
+`LEADER_INVITE_TOKEN=...`
