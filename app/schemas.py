@@ -60,3 +60,7 @@ class ReviewCreate(BaseModel):
     change_next_time: Optional[str] = None
     funny_moment: Optional[str] = None
     kids_favorite: Optional[str] = None
+
+
+class ChatRequest(BaseModel):
+    message: str

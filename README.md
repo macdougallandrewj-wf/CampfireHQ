@@ -1,4 +1,4 @@
-# Campfire Pilot v0.5.2 — Invitation Access
+# Campfire Pilot v0.6 — Invitation Access
 
 A hosted, mobile-first Campfire pilot secured without passwords or email authentication.
 
@@ -25,8 +25,22 @@ Then follow `INVITE_ACCESS_SETUP.md`.
 - After Action Review and memories
 - Leader Load and Hours Returned estimates
 
-## v0.5.2
+## v0.6
 Creates a fresh leader invitation when deploying against an existing database.
 
-## v0.5.2
+## v0.6
 Prints the leader invitation token on both fresh and existing databases.
+
+
+## v0.6 Ask Campfire
+
+Adds an authenticated in-app chat that can:
+
+- Answer what is next, when, and where.
+- Summarize who is coming, maybe, and still unresponsive.
+- Provide the agenda and packing list.
+- Give the event countdown.
+- Update the signed-in member's RSVP from plain language.
+- Record questions handled without involving the leader.
+
+This is deterministic for the pilot and does not yet call an AI model or send SMS.

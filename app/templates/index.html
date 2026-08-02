@@ -67,7 +67,32 @@
         <div id="signalList" class="timeline"></div>
       </article>
     </section>
+  <button id="askCampfireBtn" class="ask-floating" type="button">Ask Campfire</button>
   </main>
+
+
+  <dialog id="chatDialog" class="chat-dialog">
+    <div class="dialog-header">
+      <div>
+        <div class="eyebrow">Ask Campfire</div>
+        <h2>What do you need?</h2>
+      </div>
+      <button type="button" class="secondary" data-close>Close</button>
+    </div>
+    <div id="chatMessages" class="chat-messages" aria-live="polite">
+      <div class="chat-bubble campfire">Ask me what’s next, who’s coming, what to bring, or update your RSVP.</div>
+    </div>
+    <form id="chatForm" class="chat-form">
+      <input id="chatInput" type="text" autocomplete="off" placeholder="Who’s coming?" required>
+      <button type="submit">Send</button>
+    </form>
+    <div class="quick-prompts">
+      <button type="button" data-prompt="What’s next?">What’s next?</button>
+      <button type="button" data-prompt="Who’s coming?">Who’s coming?</button>
+      <button type="button" data-prompt="What should I bring?">What to bring?</button>
+      <button type="button" data-prompt="I’m in">I’m in</button>
+    </div>
+  </dialog>
 
   <dialog id="chapterDialog">
     <form id="chapterForm" method="dialog">

@@ -11,13 +11,14 @@ from sqlalchemy.orm import Session
 from .database import Base, engine, get_db
 from .invite_auth import AuthContext, clear_session, create_invite, current_user, redeem_invite, require_group, require_leader
 from .engine import committed_count, evaluate_interest, readiness_percent, reminder_plan, transition
+from .chat_engine import answer_chat
 from .models import AfterActionReview, Chapter, ChapterStatus, Group, Member, RSVP, Signal
-from .schemas import ChapterCreate, ChapterRead, GroupCreate, GroupRead, MemberCreate, MemberRead, RSVPUpdate, ReviewCreate
+from .schemas import ChatRequest, ChapterCreate, ChapterRead, GroupCreate, GroupRead, MemberCreate, MemberRead, RSVPUpdate, ReviewCreate
 
 BASE_DIR = Path(__file__).resolve().parent
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Campfire Pilot", version="0.5.2")
+app = FastAPI(title="Campfire Pilot", version="0.6.0")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -60,6 +61,15 @@ def me(auth: AuthContext = Depends(current_user)):
         "email": auth.email,
         "is_leader": auth.is_leader,
     }
+
+
+@app.post("/chat")
+def chat(
+    payload: ChatRequest,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(current_user),
+):
+    return answer_chat(db, auth, payload.message)
 
 
 @app.post("/auth/logout")
